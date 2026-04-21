@@ -1,6 +1,7 @@
 import { MODULE_ID, log } from "./shared.js";
 
 const CONTROL_NAME = `${MODULE_ID}-control`;
+const MEASURE_CONTROL_NAME = "measure";
 const TOOL_RECTANGLE = "rectangle";
 const TOOL_CIRCLE = "circle";
 const TOOL_CONE = "cone";
@@ -50,11 +51,12 @@ class ShapeMeasureToolController {
     }
 
     onGetSceneControlButtons(controls) {
+        const measureControl = controls?.[MEASURE_CONTROL_NAME];
         controls[CONTROL_NAME] = {
             name: CONTROL_NAME,
             title: "Shape Measure",
             icon: "fa-solid fa-draw-polygon",
-            order: Object.keys(controls).length,
+            order: (measureControl?.order ?? Object.keys(controls).length) + 1,
             visible: canvas?.scene !== null,
             activeTool: TOOL_CIRCLE,
             onChange: (event, active) => {
@@ -85,7 +87,7 @@ class ShapeMeasureToolController {
                 [TOOL_CONE]: {
                     name: TOOL_CONE,
                     title: "Cone Measure",
-                    icon: "fa-solid fa-location-arrow",
+                    icon: "fa-regular fa-play",
                     order: 2,
                     interaction: true,
                     visible: true
