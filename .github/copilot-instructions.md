@@ -11,9 +11,9 @@ This is a **template/scaffold repository** for creating new Foundry VTT modules.
 ### Quick Start Pattern
 1. Copy entire scaffold directory to new module folder
 2. Update `module.json` → `id`, `title`, `description`, `authors`, GitHub URLs
-3. Update `scripts/shared.js` → `MODULE_ID` constant must match module.json `id`
+3. Update `src/shared.ts` → `MODULE_ID` constant must match module.json `id`
 4. Update `package-release.ps1` → Replace `yourusername` in GitHub URLs
-5. Start developing in `scripts/main.js`
+5. Start developing in `src/main.ts`
 
 ### Key Files to Customize
 
@@ -24,11 +24,11 @@ This is a **template/scaffold repository** for creating new Foundry VTT modules.
 - `styles`: Array of CSS files
 - `manifest` and `download`: Must point to `releases/latest/download/` on GitHub
 
-**scripts/shared.js** - Module constants:
+**src/shared.ts** - Module constants:
 - `MODULE_ID`: Must exactly match `module.json` `id` field
 - `log()`: Debug logging helper (respects settings)
 
-**scripts/main.js** - Entry point:
+**src/main.ts** - Entry point:
 - `Hooks.once("init")` → Register settings, create classes
 - `Hooks.once("ready")` → Initialize features after game loads
 - Includes commented examples for common hooks
@@ -44,7 +44,7 @@ Workflow: [.github/workflows/release.yml](workflows/release.yml)
 3. Create and push version tag: `git tag v1.0.1 && git push origin v1.0.1`
 4. GitHub Actions automatically:
    - Verifies version matches tag (without `v` prefix)
-   - Creates ZIP with scripts/, styles/, module.json, README.md, LICENSE
+    - Builds the bundle and creates ZIP with dist/, styles/, module.json, README.md, LICENSE
    - Creates GitHub release with artifacts
    - Publishes module.json and ZIP for Foundry installation
 
@@ -65,7 +65,7 @@ Run `.\package-release.ps1` (Windows) or `./package-release.sh` (Mac/Linux):
 
 ## Foundry Hooks Patterns
 
-### Common Hook Examples (from main.js)
+### Common Hook Examples (from main.ts)
 ```javascript
 // Module initialization - runs before game ready
 Hooks.once("init", () => {
@@ -107,7 +107,7 @@ Hooks.on("createChatMessage", (message, options, userId) => {
 - **esmodules**: ES6 modules (use import/export syntax)
 - **relationships.requires**: Dependencies (e.g., lib-wrapper)
 
-### Settings Registration (settings.js)
+### Settings Registration (settings.ts)
 ```javascript
 game.settings.register(MODULE_ID, "settingKey", {
     name: "Setting Display Name",
@@ -126,7 +126,7 @@ game.settings.register(MODULE_ID, "settingKey", {
 
 ### Logging Convention
 - Use `console.log([${MODULE_ID}])` for important messages
-- Use `log()` from shared.js for debug messages (respects enableLogging setting)
+- Use `log()` from shared.ts for debug messages (respects enableLogging setting)
 - Always wrap hook logic in try/catch with `console.error()` on failure
 
 ### Version Management
@@ -138,17 +138,17 @@ game.settings.register(MODULE_ID, "settingKey", {
 ### MODULE_ID Consistency
 **Critical**: MODULE_ID must match everywhere:
 - module.json `id` field
-- scripts/shared.js `MODULE_ID` constant
+- src/shared.ts `MODULE_ID` constant
 - Module folder name
 - GitHub repository name (recommended)
 
 ## Adding Features to New Modules
 
 ### Creating Additional Script Files
-1. Create new file in `scripts/` (e.g., `custom-feature.js`)
+1. Create new file in `src/` (e.g., `custom-feature.ts`)
 2. Export functions: `export function initCustomFeature() { ... }`
-3. Import in main.js: `import { initCustomFeature } from "./custom-feature.js";`
-4. Add to module.json esmodules array: `"scripts/custom-feature.js"`
+3. Import in main.ts: `import { initCustomFeature } from "./custom-feature";`
+4. Build the bundle so module.json continues to load `dist/lanes-measure-templates.js`
 5. Call from appropriate hook (usually `ready`)
 
 ### Adding Dependencies
@@ -189,6 +189,6 @@ Edit [.github/workflows/release.yml](workflows/release.yml):
 
 This scaffold is meant to be copied, not forked. Each new module should:
 - Remove scaffold-specific comments
-- Delete unused example code from main.js
+- Delete unused example code from main.ts
 - Update all placeholder text (yourusername, your-module-id)
 - Customize README.md with module-specific documentation

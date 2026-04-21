@@ -39,6 +39,14 @@ if [ ! -f "$MODULE_JSON" ]; then
     exit 1
 fi
 
+if ! command -v npm >/dev/null 2>&1; then
+    error "Error: npm is required to build the TypeScript bundle before packaging"
+    exit 1
+fi
+
+info "Building TypeScript bundle..."
+npm run build
+
 info "Reading module.json..."
 MODULE_ID=$(grep -o '"id"[[:space:]]*:[[:space:]]*"[^"]*"' "$MODULE_JSON" | sed 's/.*"id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/')
 MODULE_TITLE=$(grep -o '"title"[[:space:]]*:[[:space:]]*"[^"]*"' "$MODULE_JSON" | sed 's/.*"title"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/')
@@ -85,7 +93,7 @@ TEMP_DIR=$(mktemp -d)
 trap "rm -rf $TEMP_DIR" EXIT
 
 # Files and folders to include
-INCLUDE_ITEMS=("module.json" "README.md" "LICENSE" "scripts" "styles")
+INCLUDE_ITEMS=("module.json" "README.md" "LICENSE" "dist" "styles")
 
 # Copy files to temp directory
 for item in "${INCLUDE_ITEMS[@]}"; do

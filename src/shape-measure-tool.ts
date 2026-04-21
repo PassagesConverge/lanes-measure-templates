@@ -1,4 +1,4 @@
-import { MODULE_ID, log } from "./shared.js";
+import { MODULE_ID, log } from "./shared";
 
 const CONTROL_NAME = `${MODULE_ID}-control`;
 const MEASURE_CONTROL_NAME = "measure";
@@ -17,9 +17,25 @@ const CIRCLE_COVERAGE_SAMPLES = 24;
 const CIRCLE_COVERAGE_THRESHOLD = 0.4;
 const CONE_ANGLE = (Math.atan(0.5) * 180 / Math.PI) * 2;
 const LONG_PRESS_PATCH_FLAG = `${MODULE_ID}.suppressLongPressPing`;
-const PRECISE_TEXT_CLASS = foundry?.canvas?.containers?.PreciseText ?? globalThis.PreciseText ?? PIXI.Text;
+const PRECISE_TEXT_CLASS = foundry?.canvas?.containers?.PreciseText ?? (globalThis as any).PreciseText ?? PIXI.Text;
+
+type ShapeMeasurement = {
+    pointerId: number;
+    tool: string;
+    origin: { x: number; y: number };
+    current: { x: number; y: number };
+};
 
 class ShapeMeasureToolController {
+    canvasView: any;
+    preview: any;
+    previewOwned: boolean;
+    previewText: any;
+    cellOverlay: any;
+    hashOverlay: any;
+    measurement: ShapeMeasurement | null;
+    windowListenersAttached: boolean;
+
     constructor() {
         this.canvasView = null;
         this.preview = null;
@@ -1097,7 +1113,7 @@ class ShapeMeasureToolController {
 const controller = new ShapeMeasureToolController();
 
 function installLongPressSuppression() {
-    const ControlsLayerClass = globalThis.ControlsLayer ?? foundry?.canvas?.layers?.ControlsLayer;
+    const ControlsLayerClass = (globalThis as any).ControlsLayer ?? foundry?.canvas?.layers?.ControlsLayer;
     const prototype = ControlsLayerClass?.prototype;
 
     if (!prototype || prototype[LONG_PRESS_PATCH_FLAG]) {

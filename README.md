@@ -16,10 +16,20 @@ https://github.com/PassagesConverge/lanes-measure-templates/releases/latest/down
 
 ## Development Workflow
 
-1. Build the feature set in `scripts/main.js` and any additional files you add under `scripts/`.
-2. Keep `module.json` metadata in sync with the release.
-3. Increment `version` in `module.json` before cutting a release.
-4. Create and push a tag using the `v` prefix, for example `v0.1.0`.
+1. Build the feature set in `src/main.ts` and any additional files you add under `src/`.
+2. Run `npm install` once, then `npm run build` to produce the minified Foundry bundle in `dist/`.
+3. Keep `module.json` metadata in sync with the release.
+4. Increment `version` in `module.json` before cutting a release.
+5. Create and push a tag using the `v` prefix, for example `v0.1.0`.
+
+### Build
+
+```bash
+npm install
+npm run build
+```
+
+This produces the runtime bundle at `dist/lanes-measure-templates.js`.
 
 ## Packaging
 
@@ -52,12 +62,18 @@ chmod +x package-release.sh
 lanes-measure-templates/
 ├── module.json
 ├── README.md
+├── build.mjs
 ├── package-release.ps1
 ├── package-release.sh
-├── scripts/
-│   ├── main.js
-│   ├── settings.js
-│   └── shared.js
+├── package.json
+├── src/
+│   ├── main.ts
+│   ├── settings.ts
+│   ├── shared.ts
+│   └── shape-measure-tool.ts
+├── dist/
+│   └── lanes-measure-templates.js
+├── tsconfig.json
 └── styles/
     └── styles.css
 ```

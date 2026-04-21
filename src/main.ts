@@ -1,6 +1,6 @@
-import { MODULE_ID, log } from "./shared.js";
-import { initShapeMeasureTool } from "./shape-measure-tool.js";
-import { registerSettings } from "./settings.js";
+import { MODULE_ID, log } from "./shared";
+import { initShapeMeasureTool } from "./shape-measure-tool";
+import { registerSettings } from "./settings";
 
 Hooks.once("init", () => {
     try {

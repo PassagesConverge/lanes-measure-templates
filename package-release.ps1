@@ -32,6 +32,16 @@ function Write-Warning { param($Message) Write-Host $Message -ForegroundColor Ye
 function Write-Failure { param($Message) Write-Host $Message -ForegroundColor Red }
 
 try {
+    if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
+        throw "npm is required to build the TypeScript bundle before packaging."
+    }
+
+    Write-Info "Building TypeScript bundle..."
+    npm run build
+    if ($LASTEXITCODE -ne 0) {
+        throw "TypeScript bundle build failed."
+    }
+
     Write-Info "Reading module.json..."
     $moduleJsonPath = Join-Path $PSScriptRoot "module.json"
     if (-not (Test-Path $moduleJsonPath)) {
@@ -80,7 +90,7 @@ try {
         "module.json",
         "README.md",
         "LICENSE",
-        "scripts",
+        "dist",
         "styles"
     )
     

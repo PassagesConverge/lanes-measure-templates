@@ -1,4 +1,4 @@
-import { MODULE_ID, log } from "./shared.js";
+import { MODULE_ID, log } from "./shared";
 
 /**
  * Register all module settings
