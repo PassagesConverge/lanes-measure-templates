@@ -1,10 +1,12 @@
 import { MODULE_ID, log } from "./shared.js";
+import { initShapeMeasureTool } from "./shape-measure-tool.js";
 import { registerSettings } from "./settings.js";
 
 Hooks.once("init", () => {
     try {
         console.log(`[${MODULE_ID}] Initializing module...`);
         registerSettings();
+        initShapeMeasureTool();
         console.log(`[${MODULE_ID}] Module initialized successfully`);
     } catch (err) {
         console.error(`[${MODULE_ID}] Error during initialization:`, err);

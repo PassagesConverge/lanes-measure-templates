@@ -20,6 +20,7 @@
   },
   "esmodules": [
     "scripts/main.js",
+    "scripts/shape-measure-tool.js",
     "scripts/shared.js",
     "scripts/settings.js"
   ],
