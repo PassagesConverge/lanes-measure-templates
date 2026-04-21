@@ -3,6 +3,7 @@ import { MODULE_ID, log } from "./shared.js";
 const CONTROL_NAME = `${MODULE_ID}-control`;
 const TOOL_RECTANGLE = "rectangle";
 const TOOL_CIRCLE = "circle";
+const TOOL_CONE = "cone";
 const HIGHLIGHT_LAYER = `${MODULE_ID}.shape-measure`;
 const PREVIEW_FILL = 0x3b82f6;
 const PREVIEW_STROKE = 0x93c5fd;
@@ -13,6 +14,7 @@ const HASH_ALPHA = 0.5;
 const HASH_LINE_WIDTH = 3;
 const CIRCLE_COVERAGE_SAMPLES = 24;
 const CIRCLE_COVERAGE_THRESHOLD = 0.4;
+const CONE_ANGLE = (Math.atan(0.5) * 180 / Math.PI) * 2;
 const LONG_PRESS_PATCH_FLAG = `${MODULE_ID}.suppressLongPressPing`;
 const PRECISE_TEXT_CLASS = foundry?.canvas?.containers?.PreciseText ?? globalThis.PreciseText ?? PIXI.Text;
 
@@ -77,6 +79,14 @@ class ShapeMeasureToolController {
                     title: "Rectangle Measure",
                     icon: "fa-regular fa-square",
                     order: 1,
+                    interaction: true,
+                    visible: true
+                },
+                [TOOL_CONE]: {
+                    name: TOOL_CONE,
+                    title: "Cone Measure",
+                    icon: "fa-solid fa-location-arrow",
+                    order: 2,
                     interaction: true,
                     visible: true
                 }
@@ -194,7 +204,7 @@ class ShapeMeasureToolController {
     }
 
     isToolActive() {
-        return this.getActiveControlName() === CONTROL_NAME && [TOOL_CIRCLE, TOOL_RECTANGLE].includes(this.getActiveTool());
+        return this.getActiveControlName() === CONTROL_NAME && [TOOL_CIRCLE, TOOL_RECTANGLE, TOOL_CONE].includes(this.getActiveTool());
     }
 
     getActiveControlName() {
@@ -309,6 +319,10 @@ class ShapeMeasureToolController {
             return this.snapPointToVertex(point);
         }
 
+        if (tool === TOOL_CONE) {
+            return point;
+        }
+
         return this.snapPointToCellCenter(point);
     }
 
@@ -317,7 +331,7 @@ class ShapeMeasureToolController {
             return this.snapPointToVertex(point);
         }
 
-        if (tool === TOOL_CIRCLE && this.measurement?.origin) {
+        if ((tool === TOOL_CIRCLE || tool === TOOL_CONE) && this.measurement?.origin) {
             return this.snapCircleRadius(point, this.measurement.origin);
         }
 
@@ -493,6 +507,10 @@ class ShapeMeasureToolController {
             return this.getRectanglePoints(origin, current);
         }
 
+        if (tool === TOOL_CONE) {
+            return this.getConePoints(origin, current);
+        }
+
         return this.getCirclePoints(origin, current);
     }
 
@@ -501,15 +519,40 @@ class ShapeMeasureToolController {
             return;
         }
 
-        if (!this.measurement || this.measurement.tool !== TOOL_CIRCLE) {
+        if (!this.measurement) {
             this.previewText.visible = false;
             this.previewText.text = "";
             return;
         }
 
+        if (this.measurement.tool === TOOL_RECTANGLE) {
+            const { width, height } = this.getRectangleDistanceDimensions();
+            const left = Math.min(this.measurement.origin.x, this.measurement.current.x);
+            const top = Math.min(this.measurement.origin.y, this.measurement.current.y);
+            const pixelWidth = Math.abs(this.measurement.current.x - this.measurement.origin.x);
+            const label = `${this.formatDistance(width)} x ${this.formatDistance(height)} ${this.getGridUnits()}`;
+
+            this.previewText.text = label;
+            this.previewText.position.set(
+                left + (pixelWidth / 2),
+                top - 22
+            );
+            this.previewText.visible = true;
+            return;
+        }
+
+        if (this.measurement.tool === TOOL_CONE) {
+            const distance = this.getConeDistance();
+            const labelPosition = this.getConeLabelPosition();
+
+            this.previewText.text = `${this.formatDistance(distance)} ${this.getGridUnits()}`;
+            this.previewText.position.set(labelPosition.x, labelPosition.y);
+            this.previewText.visible = true;
+            return;
+        }
+
         const distance = this.getCircleRadiusDistance();
-        const units = this.getGridGeometry()?.units ?? canvas?.scene?.grid?.units ?? "ft";
-        const label = `${this.formatDistance(distance)} ${units}`;
+        const label = `${this.formatDistance(distance)} ${this.getGridUnits()}`;
         const radiusPixels = this.getCircleRadiusPixels();
 
         this.previewText.text = label;
@@ -518,6 +561,68 @@ class ShapeMeasureToolController {
             this.measurement.origin.y - Math.max(radiusPixels + 18, 28)
         );
         this.previewText.visible = true;
+    }
+
+    getRectangleDistanceDimensions() {
+        if (!this.measurement || this.measurement.tool !== TOOL_RECTANGLE) {
+            return { width: 0, height: 0 };
+        }
+
+        const grid = this.getGridGeometry();
+        const gridSize = grid?.size ?? canvas?.dimensions?.size ?? 100;
+        const gridDistance = grid?.distance ?? canvas?.scene?.grid?.distance ?? 5;
+
+        if (!gridSize || !gridDistance) {
+            return { width: 0, height: 0 };
+        }
+
+        return {
+            width: (Math.abs(this.measurement.current.x - this.measurement.origin.x) / gridSize) * gridDistance,
+            height: (Math.abs(this.measurement.current.y - this.measurement.origin.y) / gridSize) * gridDistance
+        };
+    }
+
+    getConeDistance() {
+        if (!this.measurement || this.measurement.tool !== TOOL_CONE) {
+            return 0;
+        }
+
+        const grid = this.getGridGeometry();
+        const gridSize = grid?.size ?? canvas?.dimensions?.size ?? 100;
+        const gridDistance = grid?.distance ?? canvas?.scene?.grid?.distance ?? 5;
+
+        if (!gridSize || !gridDistance) {
+            return 0;
+        }
+
+        return (Math.hypot(
+            this.measurement.current.x - this.measurement.origin.x,
+            this.measurement.current.y - this.measurement.origin.y
+        ) / gridSize) * gridDistance;
+    }
+
+    getConeLabelPosition() {
+        const points = this.getShapePoints();
+        if (!this.measurement || points.length < 2) {
+            return this.measurement?.origin ?? { x: 0, y: 0 };
+        }
+
+        const origin = this.measurement.origin;
+        const edgePoint = points[1];
+        const midX = (origin.x + edgePoint.x) / 2;
+        const midY = (origin.y + edgePoint.y) / 2;
+        const deltaX = edgePoint.x - origin.x;
+        const deltaY = edgePoint.y - origin.y;
+        const length = Math.hypot(deltaX, deltaY) || 1;
+
+        return {
+            x: midX - ((deltaY / length) * 18),
+            y: midY + ((deltaX / length) * 18)
+        };
+    }
+
+    getGridUnits() {
+        return this.getGridGeometry()?.units ?? canvas?.scene?.grid?.units ?? "ft";
     }
 
     formatDistance(distance) {
@@ -554,6 +659,37 @@ class ShapeMeasureToolController {
         }
 
         return this.getFallbackCircle(origin, radiusPixels);
+    }
+
+    getConePoints(origin, current) {
+        const grid = this.getGridGeometry();
+        const gridSize = grid?.size ?? canvas?.dimensions?.size ?? 100;
+        const radiusPixels = Math.max(Math.hypot(current.x - origin.x, current.y - origin.y), 0);
+        const radiusUnits = radiusPixels / gridSize;
+        const direction = this.getDirectionDegrees(origin, current);
+
+        return this.getFallbackCone(origin, radiusPixels, direction, CONE_ANGLE, radiusUnits);
+    }
+
+    getDirectionDegrees(origin, current) {
+        return ((Math.atan2(current.y - origin.y, current.x - origin.x) * 180) / Math.PI + 360) % 360;
+    }
+
+    getFallbackCone(origin, radiusPixels, directionDegrees, angleDegrees, radiusUnits = null) {
+        const points = [{ x: origin.x, y: origin.y }];
+        const start = ((directionDegrees - (angleDegrees / 2)) * Math.PI) / 180;
+        const end = ((directionDegrees + (angleDegrees / 2)) * Math.PI) / 180;
+        const segments = Math.max(24, Math.ceil((radiusUnits ?? 0) * 12));
+
+        for (let index = 0; index <= segments; index += 1) {
+            const angle = start + (((end - start) * index) / segments);
+            points.push({
+                x: origin.x + (Math.cos(angle) * radiusPixels),
+                y: origin.y + (Math.sin(angle) * radiusPixels)
+            });
+        }
+
+        return points;
     }
 
     getFallbackCircle(center, radiusPixels) {
@@ -593,6 +729,8 @@ class ShapeMeasureToolController {
                 this.measurement.current.y - this.measurement.origin.y
             ), 1);
             this.preview.drawCircle(this.measurement.origin.x, this.measurement.origin.y, radius);
+        } else if (this.measurement.tool === TOOL_CONE) {
+            this.preview.drawPolygon(points.flatMap(point => [point.x, point.y]));
         } else {
             const left = Math.min(this.measurement.origin.x, this.measurement.current.x);
             const top = Math.min(this.measurement.origin.y, this.measurement.current.y);
@@ -637,6 +775,11 @@ class ShapeMeasureToolController {
             return;
         }
 
+        if (this.measurement?.tool === TOOL_CONE) {
+            this.updateConeGridHighlight(points, grid);
+            return;
+        }
+
         if (!points.length) {
             return;
         }
@@ -656,11 +799,7 @@ class ShapeMeasureToolController {
                         continue;
                     }
 
-                    this.drawFilledCell(topLeft.x, topLeft.y, sizeX, sizeY);
-
-                    if (this.isCircleCellHalfCovered(topLeft.x, topLeft.y, sizeX, sizeY)) {
-                        this.drawHashedCell(topLeft.x, topLeft.y, sizeX, sizeY);
-                    }
+                    this.drawHashedCell(topLeft.x, topLeft.y, sizeX, sizeY);
                 }
             }
 
@@ -674,11 +813,46 @@ class ShapeMeasureToolController {
                     continue;
                 }
 
-                this.drawFilledCell(x, y, size, size);
+                this.drawHashedCell(x, y, size, size);
+            }
+        }
+    }
 
-                if (this.isCircleCellHalfCovered(x, y, size, size)) {
-                    this.drawHashedCell(x, y, size, size);
+    updateConeGridHighlight(points, grid) {
+        if (!points.length) {
+            return;
+        }
+
+        const polygon = new PIXI.Polygon(points.flatMap(point => [point.x, point.y]));
+        const bounds = this.getBounds(points);
+        const sizeX = grid.sizeX ?? grid.size ?? canvas?.dimensions?.size ?? 100;
+        const sizeY = grid.sizeY ?? grid.size ?? canvas?.dimensions?.size ?? 100;
+
+        if (grid.getOffsetRange && grid.getTopLeftPoint) {
+            const [i0, j0, i1, j1] = grid.getOffsetRange(bounds);
+
+            for (let i = i0; i < i1; i += 1) {
+                for (let j = j0; j < j1; j += 1) {
+                    const topLeft = grid.getTopLeftPoint({ i, j });
+                    if (!this.isPolygonCellCoveredEnough(polygon, topLeft.x, topLeft.y, sizeX, sizeY)) {
+                        continue;
+                    }
+
+                    this.drawHashedCell(topLeft.x, topLeft.y, sizeX, sizeY);
                 }
+            }
+
+            return;
+        }
+
+        const size = grid.size ?? canvas?.dimensions?.size ?? 100;
+        for (let x = Math.floor(bounds.x / size) * size; x < bounds.x + bounds.width; x += size) {
+            for (let y = Math.floor(bounds.y / size) * size; y < bounds.y + bounds.height; y += size) {
+                if (!this.isPolygonCellCoveredEnough(polygon, x, y, size, size)) {
+                    continue;
+                }
+
+                this.drawHashedCell(x, y, size, size);
             }
         }
     }
@@ -743,6 +917,25 @@ class ShapeMeasureToolController {
                 const sampleY = y + ((yi + 0.5) / samplesPerSide) * height;
 
                 if (this.pointInCircle(sampleX, sampleY, this.measurement.origin, radius)) {
+                    insideSamples += 1;
+                }
+            }
+        }
+
+        return insideSamples >= (totalSamples * CIRCLE_COVERAGE_THRESHOLD);
+    }
+
+    isPolygonCellCoveredEnough(polygon, x, y, width, height) {
+        const samplesPerSide = CIRCLE_COVERAGE_SAMPLES;
+        const totalSamples = samplesPerSide * samplesPerSide;
+        let insideSamples = 0;
+
+        for (let xi = 0; xi < samplesPerSide; xi += 1) {
+            for (let yi = 0; yi < samplesPerSide; yi += 1) {
+                const sampleX = x + ((xi + 0.5) / samplesPerSide) * width;
+                const sampleY = y + ((yi + 0.5) / samplesPerSide) * height;
+
+                if (polygon.contains(sampleX, sampleY)) {
                     insideSamples += 1;
                 }
             }
