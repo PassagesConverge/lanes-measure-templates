@@ -1,10 +1,11 @@
 import { MODULE_ID, log } from "./shared";
 
 const CONTROL_NAME = `${MODULE_ID}-control`;
-const MEASURE_CONTROL_NAME = "measure";
+const TOKEN_CONTROL_NAME = "tokens";
 const TOOL_RECTANGLE = "rectangle";
 const TOOL_CIRCLE = "circle";
 const TOOL_CONE = "cone";
+const TOOL_MEASURE_DISTANCE = "measure-distance";
 const HIGHLIGHT_LAYER = `${MODULE_ID}.shape-measure`;
 const PREVIEW_FILL = 0x3b82f6;
 const PREVIEW_STROKE = 0x93c5fd;
@@ -67,48 +68,51 @@ class ShapeMeasureToolController {
     }
 
     onGetSceneControlButtons(controls) {
-        const measureControl = controls?.[MEASURE_CONTROL_NAME];
-        controls[CONTROL_NAME] = {
-            name: CONTROL_NAME,
-            title: "Shape Measure",
-            icon: "fa-solid fa-draw-polygon",
-            order: (measureControl?.order ?? Object.keys(controls).length) + 1,
-            visible: canvas?.scene !== null,
-            activeTool: TOOL_CIRCLE,
-            onChange: (event, active) => {
-                if (!active) {
-                    this.cancelMeasurement();
-                }
-            },
-            onToolChange: () => {
-                this.cancelMeasurement();
-            },
-            tools: {
-                [TOOL_CIRCLE]: {
-                    name: TOOL_CIRCLE,
-                    title: "Circle Measure",
-                    icon: "fa-regular fa-circle",
-                    order: 0,
-                    interaction: true,
-                    visible: true
-                },
-                [TOOL_RECTANGLE]: {
-                    name: TOOL_RECTANGLE,
-                    title: "Rectangle Measure",
-                    icon: "fa-regular fa-square",
-                    order: 1,
-                    interaction: true,
-                    visible: true
-                },
-                [TOOL_CONE]: {
-                    name: TOOL_CONE,
-                    title: "Cone Measure",
-                    icon: "fa-regular fa-play",
-                    order: 2,
-                    interaction: true,
-                    visible: true
-                }
-            }
+        const tokenControl = controls?.[TOKEN_CONTROL_NAME];
+        if (!tokenControl?.tools) {
+            return;
+        }
+
+        const measureTool = Object.values(tokenControl.tools as Record<string, any>).find((tool: any) => {
+            const name = `${tool?.name ?? ""}`.toLowerCase();
+            const title = `${tool?.title ?? ""}`.toLowerCase();
+            return name === TOOL_MEASURE_DISTANCE ||
+                name === "ruler" ||
+                title === "measure distance" ||
+                title.endsWith("measure distance") ||
+                title.includes("measure distance");
+        });
+
+        const anchorOrder = measureTool?.order ?? tokenControl.tools.select?.order ?? 0;
+
+        tokenControl.tools[TOOL_CIRCLE] = {
+            name: TOOL_CIRCLE,
+            title: "Circle Measure",
+            icon: "fa-regular fa-circle",
+            order: anchorOrder + 1,
+            interaction: true,
+            visible: true,
+            button: false
+        };
+
+        tokenControl.tools[TOOL_RECTANGLE] = {
+            name: TOOL_RECTANGLE,
+            title: "Rectangle Measure",
+            icon: "fa-regular fa-square",
+            order: anchorOrder + 2,
+            interaction: true,
+            visible: true,
+            button: false
+        };
+
+        tokenControl.tools[TOOL_CONE] = {
+            name: TOOL_CONE,
+            title: "Cone Measure",
+            icon: "fa-regular fa-play",
+            order: anchorOrder + 3,
+            interaction: true,
+            visible: true,
+            button: false
         };
     }
 
@@ -222,7 +226,7 @@ class ShapeMeasureToolController {
     }
 
     isToolActive() {
-        return this.getActiveControlName() === CONTROL_NAME && [TOOL_CIRCLE, TOOL_RECTANGLE, TOOL_CONE].includes(this.getActiveTool());
+        return this.getActiveControlName() === TOKEN_CONTROL_NAME && [TOOL_CIRCLE, TOOL_RECTANGLE, TOOL_CONE].includes(this.getActiveTool());
     }
 
     getActiveControlName() {
