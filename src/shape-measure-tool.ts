@@ -236,14 +236,24 @@ class ShapeMeasureToolController {
     getCanvasPointFromClient(clientX, clientY) {
         const view = canvas?.app?.view;
         const stage = canvas?.stage;
+        const renderer = canvas?.app?.renderer;
         if (!view || !stage) {
             return null;
         }
 
-        const rect = view.getBoundingClientRect();
-        const scaleX = view.width / rect.width;
-        const scaleY = view.height / rect.height;
-        const screenPoint = new PIXI.Point((clientX - rect.left) * scaleX, (clientY - rect.top) * scaleY);
+        const screenPoint = new PIXI.Point();
+
+        if (typeof renderer?.events?.mapPositionToPoint === "function") {
+            renderer.events.mapPositionToPoint(screenPoint, clientX, clientY);
+        } else if (typeof renderer?.plugins?.interaction?.mapPositionToPoint === "function") {
+            renderer.plugins.interaction.mapPositionToPoint(screenPoint, clientX, clientY);
+        } else {
+            const rect = view.getBoundingClientRect();
+            const scaleX = view.width / rect.width;
+            const scaleY = view.height / rect.height;
+            screenPoint.set((clientX - rect.left) * scaleX, (clientY - rect.top) * scaleY);
+        }
+
         const worldPoint = stage.worldTransform.applyInverse(screenPoint);
         return { x: worldPoint.x, y: worldPoint.y };
     }

@@ -2,7 +2,7 @@
   "id": "lanes-measure-templates",
   "title": "Lane's Measure Templates",
   "description": "A Foundry VTT module for saving and reusing measured template presets.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "authors": [
     {
       "name": "imalane",
